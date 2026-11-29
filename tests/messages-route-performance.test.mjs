@@ -120,14 +120,12 @@ test("listed owned and read-only shared mailboxes reuse authorization without a 
 	}
 });
 
-test("missing, disabled, private, invalid grants and inactive sharing remain inaccessible", async (t) => {
+test("missing, disabled, private and invalid grants remain inaccessible", async (t) => {
 	const f = await fixture(t);
 	for (const mailbox of ["missing", "disabled", "private"]) {
 		assert.equal((await GET(request(`mailboxId=${mailbox}`))).status, 404);
 	}
 	f.database.db.exec("UPDATE mailbox_access SET permission = 'invalid'");
-	assert.equal((await GET(request("mailboxId=shared"))).status, 404);
-	f.database.db.exec("UPDATE mailbox_access SET permission = 'read_only'; UPDATE license_settings SET state = 'inactive'");
 	assert.equal((await GET(request("mailboxId=shared"))).status, 404);
 	assert.equal(f.started.length, 0, "denied requests never load mail or enrichment");
 	f.user = null;
@@ -232,6 +230,15 @@ test("all-mailbox lists keep per-owner contacts and reflect revoked sharing on t
 	f.database.db.exec("DELETE FROM mailbox_access");
 	assert.deepEqual((await (await GET(request())).json()).messages.map((row) => row.id), ["own"]);
 	assert.equal((await GET(request("mailboxId=shared"))).status, 404);
+});
+
+test("shared mailboxes stay readable when the stored license is inactive", async (t) => {
+	const f = await fixture(t);
+	f.database.db.exec("UPDATE license_settings SET state = 'inactive'");
+	f.message("own");
+	f.message("shared", { mailbox: "shared", user: "other", time: 2 });
+	assert.deepEqual((await (await GET(request())).json()).messages.map((row) => row.id), ["shared", "own"]);
+	assert.equal((await GET(request("mailboxId=shared"))).status, 200);
 });
 
 test("a shared sender address keeps each message's own display name", async (t) => {
