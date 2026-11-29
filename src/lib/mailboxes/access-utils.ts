@@ -1,17 +1,7 @@
-import { eq } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
-import { licenseSettings } from "@/db/schema";
+import { UNLOCKED_ENTITLEMENTS } from "@/lib/licenses/constants";
 
-export async function isTeamMailboxSharingEnabled(db: AppDatabase): Promise<boolean> {
-	try {
-		const [license] = await db
-			.select({ plan: licenseSettings.plan, state: licenseSettings.state })
-			.from(licenseSettings)
-			.where(eq(licenseSettings.id, "default"))
-			.limit(1);
-
-		return license?.plan === "team" && license.state === "active";
-	} catch {
-		return false;
-	}
+/** Shared inboxes work on every install of this fork, so no license row is read. */
+export async function isTeamMailboxSharingEnabled(_db: AppDatabase): Promise<boolean> {
+	return UNLOCKED_ENTITLEMENTS.canShareMailboxes;
 }
